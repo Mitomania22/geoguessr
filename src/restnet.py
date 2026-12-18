@@ -119,3 +119,57 @@ for epoch in range(num_epochs):
     val_f1 = f1_score(all_labels, all_preds, average='macro')
     
     print(f"Frozen Epoch {epoch+1}/{num_epochs} | Train Loss: {avg_loss:.4f} | Val Acc: {val_acc:.4f} | Val Macro-F1: {val_f1:.4f}")
+
+    # --- 1. Create a "No Augmentation" Transform ---
+# We only resize and convert to tensor. No flipping, no color jittering.
+no_augment_transform = transforms.Compose([
+    transforms.Resize((224, 224)),
+    transforms.ToTensor(),
+])
+
+# --- 2. Create a new Training DataLoader with NO augmentation ---
+# (Keep val and test the same, they never had augmentation anyway)
+train_loader_no_aug = DataLoader(
+    CountryDataset("dataset_split/train", transform=no_augment_transform), 
+    batch_size=16, shuffle=True, num_workers=0
+)
+
+# --- 3. Retrain Fine-Tuned ResNet18 WITHOUT Augmentation ---
+resnet_no_aug = models.resnet18(weights=models.ResNet18_Weights.DEFAULT)
+num_ftrs = resnet_no_aug.fc.in_features
+resnet_no_aug.fc = nn.Linear(num_ftrs, 5)
+resnet_no_aug = resnet_no_aug.to(device)
+
+criterion_no_aug = nn.CrossEntropyLoss()
+optimizer_no_aug = optim.Adam(resnet_no_aug.parameters(), lr=0.0001)
+
+print("Training Fine-Tuned ResNet18 WITHOUT Data Augmentation...\n")
+
+num_epochs = 10
+for epoch in range(num_epochs):
+    resnet_no_aug.train()
+    running_loss = 0.0
+    
+    for images, labels in train_loader_no_aug:
+        images, labels = images.to(device), labels.to(device)
+        optimizer_no_aug.zero_grad()
+        outputs = resnet_no_aug(images)
+        loss = criterion_no_aug(outputs, labels)
+        loss.backward()
+        optimizer_no_aug.step()
+        running_loss += loss.item()
+        
+    avg_loss = running_loss / len(train_loader_no_aug)
+    
+    resnet_no_aug.eval()
+    all_preds, all_labels = [], []
+    with torch.no_grad():
+        for images, labels in val_loader:
+            images, labels = images.to(device), labels.to(device)
+            outputs = resnet_no_aug(images)
+            _, preds = torch.max(outputs, 1)
+            all_preds.extend(preds.cpu().numpy())
+            all_labels.extend(labels.cpu().numpy())
+            
+    val_f1 = f1_score(all_labels, all_preds, average='macro')
+    print(f"No-Aug Epoch {epoch+1}/{num_epochs} | Loss: {avg_loss:.4f} | Val Macro-F1: {val_f1:.4f}")
