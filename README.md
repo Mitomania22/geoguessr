@@ -5,7 +5,7 @@ How much better is a pretrained CNN (fine-tuned) than a CNN trained from scratch
 when tested on real street-level screenshots of 5 countries?
 
 ## 2. Classes (5)
-United States of, uk, russia, japan, netherlands
+us, uk, russia, japan, netherlands
 
 ## 3. Labeling Rules & Unclear Cases
 - **Primary rule:** Each screenshot is labeled by the country of the Street View /
